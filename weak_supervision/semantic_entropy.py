@@ -89,19 +89,25 @@ class NLI:
             self.model.half()
         labels = {v.lower(): k for k, v in self.model.config.id2label.items()}
         self.entail_id = labels["entailment"]
+        self.id2label = {k: v.lower() for k, v in self.model.config.id2label.items()}
         self.batch_size = batch_size
 
-    def entailment(self, pairs: List[Tuple[str, str]]) -> List[bool]:
-        """Argmax == entailment for each (premise, hypothesis)."""
-        out: List[bool] = []
+    def classify(self, pairs: List[Tuple[str, str]]) -> List[Tuple[str, float]]:
+        """(argmax label, P(contradiction)) for each (premise, hypothesis)."""
+        contra_id = {v: k for k, v in self.id2label.items()}["contradiction"]
+        out: List[Tuple[str, float]] = []
         for i in range(0, len(pairs), self.batch_size):
             chunk = pairs[i:i + self.batch_size]
             enc = self.tok([p for p, _ in chunk], [h for _, h in chunk], truncation=True,
                            max_length=MAX_LEN, padding=True, return_tensors="pt").to(self.device)
             with self.torch.no_grad():
-                pred = self.model(**enc).logits.argmax(-1)
-            out += (pred == self.entail_id).tolist()
+                probs = self.model(**enc).logits.float().softmax(-1)
+            out += [(self.id2label[int(p.argmax())], float(p[contra_id])) for p in probs]
         return out
+
+    def entailment(self, pairs: List[Tuple[str, str]]) -> List[bool]:
+        """Argmax == entailment for each (premise, hypothesis)."""
+        return [label == "entailment" for label, _ in self.classify(pairs)]
 
     def n_tokens(self, text: str) -> int:
         return len(self.tok(text)["input_ids"])
@@ -120,8 +126,28 @@ def group_answers(rows: List[Dict], require_original: bool = True) -> Dict[str, 
     return {sid: a for sid, a in groups.items() if len(a) >= 2 and (not require_original or a[0][0] == "original")}
 
 
+def justification_stats(verdicts: Sequence[str], labels: Dict[Tuple[int, int], str]) -> Dict:
+    """RQ2 level 3 from ordered-pair NLI labels of same-verdict answers.
+
+    A same-verdict pair contradicts when either direction is labeled contradiction. The
+    relaxed clustering joins same-verdict answers that do not contradict each other, so
+    added or omitted detail (neutral) no longer splits clusters as strict entailment does.
+    """
+    n = len(verdicts)
+    unordered = [(i, j) for i in range(n) for j in range(i + 1, n) if verdicts[i] == verdicts[j]]
+    contra = sum("contradiction" in (labels[(i, j)], labels[(j, i)]) for i, j in unordered)
+    relaxed = summarize(cluster(verdicts, lambda i, j: labels[(i, j)] != "contradiction"))
+    return {
+        "n_same_verdict_pairs": len(unordered),
+        "n_contradiction_pairs": contra,
+        "contradiction_rate": contra / len(unordered) if unordered else float("nan"),
+        "n_clusters_relaxed": relaxed["n_clusters"],
+        "semantic_entropy_relaxed": relaxed["semantic_entropy"],
+    }
+
+
 def run(nli: NLI, groups: Dict[str, List[Tuple[str, str, str]]], log_every: int = 1000,
-        has_original: bool = True):
+        has_original: bool = True, pair_rows: List[Dict] | None = None):
     import pandas as pd
 
     out = []
@@ -129,15 +155,22 @@ def run(nli: NLI, groups: Dict[str, List[Tuple[str, str, str]]], log_every: int 
         criterion = sid.split("|")[1]
         texts = [answer_text(criterion, v, r) for _, v, r in answers]
         verdicts = [v for _, v, _ in answers]
-        # All same-verdict ordered pairs in one batch; the greedy pass then reads the cache.
+        # All same-verdict ordered pairs in one batch; the greedy passes then read the cache.
         pairs = [(i, j) for i in range(len(texts)) for j in range(len(texts)) if i != j and verdicts[i] == verdicts[j]]
-        cache = dict(zip(pairs, nli.entailment([(texts[i], texts[j]) for i, j in pairs]))) if pairs else {}
-        ids = cluster(verdicts, lambda i, j: cache[(i, j)])
+        scored = dict(zip(pairs, nli.classify([(texts[i], texts[j]) for i, j in pairs]))) if pairs else {}
+        labels = {p: label for p, (label, _) in scored.items()}
+        ids = cluster(verdicts, lambda i, j: labels[(i, j)] == "entailment")
         stats = summarize(ids)
         if not has_original:
             del stats["orig_in_largest"]
         stats["n_truncated"] = sum(nli.n_tokens(t) > MAX_LEN // 2 for t in texts)  # a pair holds two answers
+        stats.update(justification_stats(verdicts, labels))
         out.append({"sample_id": sid, **stats})
+        if pair_rows is not None:
+            for (i, j), (label, p_contra) in scored.items():
+                pair_rows.append({"sample_id": sid, "source_i": answers[i][0], "source_j": answers[j][0],
+                                  "verdict": verdicts[i], "label": label, "p_contradiction": p_contra,
+                                  "premise": answers[i][2], "hypothesis": answers[j][2]})
         if k % log_every == 0:
             print(f"{k}/{len(groups)} samples", flush=True)
     return pd.DataFrame(out)
@@ -167,23 +200,32 @@ def main() -> None:
             print(f"{source}: {len(records)} records", flush=True)
             rows += [{**r, "source": source} for rec in records for r in record_rows(rec)]
     groups = group_answers(rows, require_original=study is None)
+    print(f"{len(groups)} groups with at least two answers", flush=True)
     if args.limit:
         groups = dict(list(groups.items())[: args.limit])
-    print(f"{len(groups)} groups with at least two answers", flush=True)
+        print(f"limited to the first {len(groups)} groups", flush=True)
 
-    table = run(NLI(args.model), groups, has_original=study is None) if groups else run(None, {})
-    filename = "study_semantic_entropy.parquet" if study else "semantic_entropy.parquet"
-    local = ROOT / "weak_supervision" / "data" / filename
-    local.parent.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(local, index=False)
+    import pandas as pd
+
+    pair_rows: List[Dict] = []
+    table = (run(NLI(args.model), groups, has_original=study is None, pair_rows=pair_rows) if groups
+             else run(None, {}))
+    outputs = {"study_semantic_entropy.parquet" if study else "semantic_entropy.parquet": table}
+    if study:  # pair-level NLI labels and texts, for auditing levels 3 (justification) by hand
+        outputs["study_nli_pairs.parquet"] = pd.DataFrame(pair_rows)
     if not table.empty:
         print(table.describe().to_string())
-    if not args.no_upload:
-        data = io.BytesIO()
-        table.to_parquet(data, index=False)
-        name = f"{Path(study.sample_prefixes[0]).parent.as_posix()}/{filename}" if study else OUTPUT_OBJECT
-        client.put_object(bucket, name, io.BytesIO(data.getvalue()), len(data.getvalue()))
-        print(f"uploaded {bucket}/{name}")
+    for filename, frame in outputs.items():
+        local = ROOT / "weak_supervision" / "data" / filename
+        local.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(local, index=False)
+        print(f"wrote {local} ({len(frame)} rows)")
+        if not args.no_upload:
+            data = io.BytesIO()
+            frame.to_parquet(data, index=False)
+            name = f"{Path(study.sample_prefixes[0]).parent.as_posix()}/{filename}" if study else OUTPUT_OBJECT
+            client.put_object(bucket, name, io.BytesIO(data.getvalue()), len(data.getvalue()))
+            print(f"uploaded {bucket}/{name}")
 
 
 if __name__ == "__main__":

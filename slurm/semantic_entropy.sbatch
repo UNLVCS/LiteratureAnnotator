@@ -9,6 +9,8 @@
 #
 #   sbatch slurm/semantic_entropy.sbatch            # all samples
 #   LIMIT=200 sbatch slurm/semantic_entropy.sbatch  # smoke test, not uploaded
+#   STUDY=config/study_models.yaml sbatch slurm/semantic_entropy.sbatch            # study_v1 (RQ2)
+#   SCRIPT=justification_test.py STUDY=config/study_models.yaml sbatch slurm/semantic_entropy.sbatch
 # =============================================================================
 
 #SBATCH --job-name=la_sem_entropy
@@ -72,7 +74,10 @@ uv sync --all-packages --group slurm
 export PYTHONUNBUFFERED=1 PYTHONPATH="$PWD:$PWD/data_generation:$PWD/weak_supervision"
 ARGS=()
 if [ -n "${LIMIT:-}" ]; then ARGS+=(--limit "$LIMIT" --no-upload); fi
+# STUDY=config/study_models.yaml analyzes the study_v1 samples instead of the pilot.
+if [ -n "${STUDY:-}" ]; then ARGS+=(--study-config "$STUDY"); fi
+# SCRIPT=justification_test.py runs the RQ2 level 3 validity test with the same tunnel and env.
 uv run --all-packages --group slurm --with pandas --with pyarrow --with sentencepiece \
-  python weak_supervision/semantic_entropy.py "${ARGS[@]}"
+  python "weak_supervision/${SCRIPT:-semantic_entropy.py}" "${ARGS[@]}"
 
 echo "finished $(date)"
