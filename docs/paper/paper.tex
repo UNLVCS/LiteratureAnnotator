@@ -1,0 +1,909 @@
+% LiteratureAnnotator: draft paper on the research pivot.
+% Build: pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
+%
+% Anything not done yet is marked with \notdone{...} (a red boxed block) or
+% \pending{...} (an inline red tag). Search for "notdone" / "pending" to list them.
+% Numbers marked \prelim{} were measured on original answers only, without expert labels.
+
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+% ---------------------------------------------------------------------------
+% Draft markers
+% ---------------------------------------------------------------------------
+\definecolor{todored}{RGB}{190,30,30}
+\definecolor{todobg}{RGB}{253,236,236}
+\definecolor{prelimbg}{RGB}{255,246,220}
+
+% Block placeholder for a section/paragraph that is not written or not measured yet.
+\newcommand{\notdone}[1]{%
+  \par\medskip\noindent
+  \fcolorbox{todored}{todobg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \textcolor{todored}{\textbf{NOT DONE YET.}}\ #1}}%
+  \par\medskip}
+
+% Inline placeholder for a single missing number or phrase.
+\newcommand{\pending}[1]{\textcolor{todored}{\textbf{[NOT DONE YET: #1]}}}
+
+% Preliminary number: measured, but on original answers only and without expert labels.
+\newcommand{\prelim}[1]{\colorbox{prelimbg}{#1}}
+
+\newcommand{\Cn}[1]{C#1}
+
+\title{Hallucination and Self-Inconsistency of Large Language Models\\
+Reading Full-Text Biomedical Papers:\\
+\large From Filtering Synthetic Labels to Measuring Model Reliability}
+
+\author{\pending{author list} \\
+University of Nevada, Las Vegas \\
+\pending{contact}}
+
+\date{Working draft, November 2026}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+\noindent
+\fcolorbox{todored}{todobg}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+\textbf{Draft status (2026-11-25).}
+Sections~\ref{sec:intro}--\ref{sec:measures} and \ref{sec:threats} describe work and
+decisions that are complete. Results in Section~\ref{sec:results} come from the original
+answers of the 679-paper pilot (one answer per model, paper and criterion) and are
+\prelim{highlighted} as preliminary: there are no expert labels yet, so they are
+descriptive. Every block marked \textcolor{todored}{\textbf{NOT DONE YET}} depends on work
+that has not been carried out: the five resample passes per model, evidence-stability and
+entropy analyses, Fleiss' $\kappa$, the ambiguity analysis, and the expert-labeled
+(gold) set.}}
+
+\begin{abstract}
+Large language models (LLMs) are increasingly used to screen and annotate scientific
+literature, but their output is usually trusted or filtered with little understanding of
+how often it is unfaithful to the source or unstable from one call to the next. We
+started by building a weak-supervision pipeline that used labeling functions and a label
+model to filter LLM-generated labels for Alzheimer's disease (AD) papers. Building it
+showed that the most useful signals in the pipeline, such as invented evidence,
+disagreement between models, and within-model uncertainty, were findings in their own
+right. They were also poorly measured. Without ground truth, the label model mostly
+recorded whether models agreed, and agreement is not correctness. We therefore changed
+the study's direction.
+This paper reports that change and the study that followed: a measurement study of
+\emph{hallucination and inconsistency} in four LLMs (two proprietary, two open-weight)
+judging 679 full-text, open-access AD papers against six inclusion criteria, with
+verbatim evidence that we resolve back to character offsets in the source. We measure
+(i)~faithfulness of cited evidence, (ii)~self-consistency of verdicts, reasons and
+evidence under resampling, using verdict entropy, semantic entropy and a new
+span-overlap evidence-stability measure, (iii)~cross-model agreement, separating task
+ambiguity from model unreliability, and (iv)~whether these signals predict errors against
+expert labels.
+In preliminary results, between \prelim{95.8\%} and \prelim{99.9\%} of quoted evidence
+is found verbatim in the paper, depending on the model. Pairwise verdict agreement is
+\prelim{92--95\%}, but all four models agree on only \prelim{65\%} of papers for the
+blood-biomarker criterion. Most of that disagreement comes from the criterion's wording,
+not from model noise.
+\pending{self-consistency results}
+\pending{whether uncertainty predicts error (AUROC) against the expert set}
+\end{abstract}
+
+% ===========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Screening the literature against inclusion criteria is slow, expert work, and it is an
+obvious place to use LLMs. A model that reads a paper and answers ``is this original
+research?'', ``does it use animal models?'' or ``is blood used as an AD biomarker?'' can
+cover far more papers than a human reviewer. The output can feed a systematic review
+directly, or serve as synthetic training data for a smaller classifier. Either way, its
+value depends on two properties that are rarely measured together: whether the model's
+justification is \emph{faithful} to the paper, and whether the model gives the
+\emph{same} answer when asked again.
+
+This project began with the second use: generating labeled training data. The plan was
+conventional. Several LLMs label each paper, labeling functions (LFs) vote on whether
+each LLM answer is a trustworthy training sample, and a Snorkel-style label
+model~\cite{ratner2017snorkel} combines the votes so that untrustworthy samples can be
+dropped. We built that pipeline through to a working label model
+(Section~\ref{sec:pivot}). Building it changed our view of the problem:
+
+\begin{itemize}[leftmargin=*]
+  \item The strongest per-answer signal was whether the model's \emph{quoted evidence
+    actually exists in the paper}. That is a direct measurement of hallucination, not a
+    heuristic.
+  \item On five of six criteria, the label model's verdict signal was almost entirely
+    cross-model agreement. Dropping that single LF flipped many labels, and agreement
+    cannot detect the case in which all models are wrong together.
+  \item The most contested criterion was contested because its wording does not cover a
+    common case, not because models were unreliable. A filter that discards those answers
+    hides a property of the task.
+  \item Semantic entropy~\cite{farquhar2024semantic}, planned as one more LF, is a measure
+    of model reliability in its own right. Measuring it needs a careful sampling
+    protocol, and that protocol was not compatible with treating it as a noisy vote.
+\end{itemize}
+
+On 2026-11-19 we changed direction. Instead of filtering LLM labels, the project now
+\emph{measures} how LLMs hallucinate and how inconsistent they are when reading full
+biomedical papers. Its purpose is to establish, against expert judgments, which of these
+signals can be trusted as indicators of error. The data, loaders and several LFs from the
+weak-supervision work carry over as measurement instruments. The label model is no
+longer the goal.
+
+\paragraph{Research questions.}
+\begin{enumerate}[label=\textbf{RQ\arabic*.},leftmargin=*]
+  \item \textbf{Faithfulness.} How often do models cite evidence that is not in the
+    paper, or attribute a real quote to the wrong section? Does this differ by model and
+    by criterion?
+  \item \textbf{Self-consistency.} Asked the same question again, how stable are a
+    model's verdict, its reasoning and the evidence it cites?
+  \item \textbf{Cross-model agreement.} Where do models disagree, and how much of that
+    disagreement comes from an ambiguous task rather than unreliable models?
+  \item \textbf{Uncertainty and error.} Against expert labels, do high-entropy or
+    low-agreement answers predict wrong answers? How often are confident, consistent
+    answers wrong?
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=*]
+  \item An account of the move from label filtering to reliability measurement, including
+    the negative results that motivated it (Section~\ref{sec:pivot}).
+  \item A whole-paper annotation setup in which every cited quote is resolved to source
+    offsets, so that invented evidence is detected mechanically, without an LLM judge
+    (Section~\ref{sec:design}).
+  \item A multi-axis reliability profile of four LLMs on 16,290 (paper, criterion, model)
+    answers: faithfulness (preliminary results), self-consistency \pending{resamples},
+    and agreement with ambiguity analysis \pending{ambiguity analysis}.
+  \item \emph{Evidence stability}, a model-free measure of whether a model cites the same
+    passages across samples. It complements verdict entropy and semantic entropy
+    \pending{implementation and results}.
+  \item An evaluation of these signals as error detectors against an expert-labeled
+    subset \pending{gold set}.
+\end{enumerate}
+
+% ===========================================================================
+\section{Background: The Research Pivot}
+\label{sec:pivot}
+
+This section is the core of the paper's framing. It covers what the project set out to
+do, what we built, what those results showed, and why they led to a different study.
+
+\subsection{Original goal: filtering synthetic training labels}
+
+The original objective was a labeled dataset of AD papers for training a downstream
+screening classifier. A \emph{data point} was one LLM output for one (paper, criterion,
+model): the verdict, a short reason, and cited evidence. LFs voted VALID, INVALID or
+ABSTAIN on whether that output was a trustworthy training sample. The label model
+combined the votes into a probability $p_{\text{valid}}$, and INVALID samples were to be
+removed. Cross-model agreement was explicitly one LF among several, not an objective.
+
+\subsection{An earlier step: from chunk retrieval to whole papers}
+
+The first labeling pipeline used retrieval-augmented generation~\cite{lewis2020rag}: for
+each criterion, five chunks per paper were retrieved from a vector index and passed to
+the model. We retired this design on 2026-10-13. Several criteria are about
+\emph{absence}, for example ``not a review'' (\Cn{1}) and ``no animal models''
+(\Cn{5}), and retrieval can only show that something is present, never that it is
+absent. A chunk that is not retrieved is indistinguishable from text that does not
+exist. Retrieval also hides the evidence the model would otherwise see. The replacement
+(Section~\ref{sec:design}) sends the whole paper on every call and requires verbatim
+quotes. This change is what made faithfulness measurable: with the full text available,
+any quote can be checked against the source.
+
+\subsection{What the weak-supervision pipeline produced}
+
+We implemented ten LFs (Table~\ref{tab:lfs}) and a label model over all 16,290 answers.
+Its development produced three findings that shaped the pivot.
+
+\paragraph{The LFs measure two independent failure modes.}
+A single-latent-class Dawid--Skene model~\cite{dawid1979maximum} failed in two ways. On
+\Cn{6}, the latent ``INVALID'' class came to mean ``answered \texttt{not\_applicable}'',
+because which LFs can vote depends on the verdict and EM fitted that coverage pattern.
+An accuracy-only variant fixed this, but then the class prior collapsed to $0.999$ and
+every INVALID vote was treated as noise. Diagnosing these failures showed that INVALID
+votes from the verdict-level LFs co-occur 2--28$\times$ more often than chance, while
+INVALID votes from the quote-matching LF are independent of them (lift $\approx 1$). The
+final model therefore factored validity into two parts,
+\begin{equation}
+  p_{\text{valid}} = p_{\text{verdict}} \cdot p_{\text{evidence}},
+\end{equation}
+with a one-coin Dawid--Skene model per criterion for the verdict part and fixed
+accuracies for the evidence part. \emph{Whether the verdict is right} and \emph{whether
+the evidence is real} turned out to be separate questions. They are RQ4 and RQ1.
+
+\paragraph{Without ground truth, the verdict signal was mostly agreement.}
+The label model flagged \prelim{8.1\%} of answers INVALID. Leaving out a single LF
+changed the label of \prelim{9.7\%} of samples, mostly because on \Cn{1}--\Cn{5}
+cross-model agreement was the only verdict LF with high coverage. The learned accuracy of
+the agreement LF was $0.97$--$1.00$. That is unsurprising, since the model is, in effect,
+asking how well agreement predicts agreement. Agreement cannot detect the case in which
+all models are confidently wrong together, and that case matters most for any claim
+about reliability.
+
+\paragraph{The most contested criterion was ambiguous, not hard.}
+\Cn{6} (``blood as an AD biomarker'') produced \prelim{20.4\%} of its answers INVALID,
+against $3.6$--$8.8\%$ for the other criteria. Most \Cn{6} disagreement was between
+\texttt{false} and \texttt{not\_applicable} (\prelim{122} cases) on papers that mention
+blood only in another sense: the blood--brain barrier, blood flow, fetal bovine serum.
+The criterion text does not say which answer is correct when blood is mentioned but is
+not a biomarker. When we spot-checked, the models' reasons were sensible. Discarding these
+answers as INVALID would have presented an underspecified task as unreliable models.
+
+\subsection{Why we changed direction}
+
+These observations led to four conclusions:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{The signals were more useful than the filter.} Invented quotes,
+    within-model scatter and cross-model disagreement are each a measurable form of
+    unreliability. Collapsing them into one $p_{\text{valid}}$ discards the information a
+    user of LLM screening most needs.
+  \item \textbf{Consistency is not correctness.} Any claim that an answer is
+    ``trustworthy'' needs expert labels. Without them, the label model's outputs are
+    proxies, and the project should be organized around obtaining and using expert
+    labels rather than around a model that assumes them away.
+  \item \textbf{Ambiguity needs separate reporting.} Task ambiguity and model
+    unreliability call for different responses (reword the criterion, or distrust the
+    model), so they must be measured separately.
+  \item \textbf{Entropy needs a protocol, not a threshold.} Verdict entropy and semantic
+    entropy compare a model with itself. They are only meaningful if every sample of a
+    model comes from the same weights, quantization, server and sampling settings
+    (Section~\ref{sec:validity}). As an LF this protocol was an afterthought. As a
+    measurement it is the central requirement.
+\end{enumerate}
+
+\subsection{What carried over}
+
+Table~\ref{tab:pivot} summarizes the change. The corpus, the 16,290 original answers,
+the evidence-resolution code, the sample-table loader, the verdict-entropy and
+semantic-entropy code, the PubMed metadata client and the gold-set scoring code are all
+reused unchanged. Several LFs become measurements: \texttt{quote\_match} measures
+faithfulness and \texttt{section\_mismatch} measures misattribution;
+\texttt{agrees\_with\_majority} becomes agreement statistics; \texttt{semantic\_entropy}
+becomes self-consistency. The label model is kept only as a reference point
+(Appendix~\ref{app:ws}).
+
+\begin{table}[t]
+\centering
+\small
+\caption{The research pivot at a glance.}
+\label{tab:pivot}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+ & \textbf{Before (to 2026-11-19)} & \textbf{After} \\
+\midrule
+Goal & Filter LLM labels to produce training data & Measure LLM hallucination and inconsistency \\
+Unit & One answer: valid or invalid & One answer, scored on several reliability axes \\
+Main output & $p_{\text{valid}}$ per answer & Per-model, per-criterion reliability profiles; error-detection AUROC \\
+Agreement & An LF vote & A measured quantity, split into ambiguity and unreliability \\
+Entropy & A planned LF with placeholder thresholds & A primary measure under a fixed sampling protocol \\
+Expert labels & Optional calibration of the label model & Required for every correctness claim \\
+Ambiguous criteria & Show up as INVALID answers & Reported as a result about the task \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Hallucination in LLMs.}
+\citet{ji2023survey} survey hallucination in natural language generation and distinguish
+intrinsic hallucinations, which contradict the source, from extrinsic ones, which cannot
+be verified against it. Our faithfulness measure targets a narrow, mechanically checkable
+form of both: a quoted passage that does not occur in the source.
+
+\paragraph{Attribution and citation.}
+Work on generating text with citations~\cite{gao2023alce} evaluates whether cited
+passages support a claim. We require verbatim quotes and resolve them to character
+offsets. This is a stricter check and needs no judge model, but it does not tell us
+whether a real quote supports the verdict.
+
+\paragraph{Uncertainty from sampling.}
+Self-consistency~\cite{wang2023selfconsistency} samples several reasoning paths and takes
+a majority vote. SelfCheckGPT~\cite{manakul2023selfcheckgpt} detects hallucination from
+disagreement between samples. Semantic entropy~\cite{kuhn2023semantic,farquhar2024semantic}
+clusters samples by bidirectional entailment and computes entropy over meanings, not over
+strings. \citet{farquhar2024semantic} show that it detects confabulations in
+question answering. We apply discrete semantic entropy to the free-text reasons attached
+to categorical verdicts over long documents. We are not aware of prior work that adds
+stability of cited evidence spans as a separate axis.
+\pending{literature check on evidence-span stability}
+
+\paragraph{Weak supervision.}
+Snorkel~\cite{ratner2017snorkel} and the Dawid--Skene model~\cite{dawid1979maximum}
+combine noisy labelers without ground truth. Our experience
+(Section~\ref{sec:pivot}) is an example of a known limitation: when labeling functions
+are correlated and one dominates, the model learns that LF's coverage pattern rather
+than the true label.
+
+\paragraph{LLMs for literature screening.}
+\notdone{Survey of LLM-assisted title/abstract and full-text screening for systematic
+reviews (accuracy, recall, reproducibility). Candidate sources still to be found and
+verified; no citation in this paragraph has been checked yet.}
+
+% ===========================================================================
+\section{Study Design}
+\label{sec:design}
+
+\subsection{Corpus}
+
+We drew 679 open-access papers (PMC Open Access subset, published 2012--2025) from PubMed
+in eleven strata (Table~\ref{tab:strata}), each defined by a PubMed query. Some strata
+target papers expected to pass most criteria, some target papers expected to fail one
+particular criterion, and some target hard or unbiased cases. Each stratum's expected
+outcome per criterion is recorded as a \emph{prior}. The priors are noisy: \prelim{48 of
+150} \texttt{core\_positive} papers fail \Cn{6} by majority vote, and in a spot check the
+models' reasons for this were correct (the query had matched ``blood'' in
+``blood--brain barrier''). We use the priors only to describe the corpus, never as
+labels. Full text comes from the NCBI BioC API. Typical papers are 40k--90k characters
+(about 10k--25k tokens), and the longest is about 77k tokens.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Sampling strata (pilot corpus). ``Target'' is the requested number of papers.
+The realized count per stratum is not reported yet.}
+\label{tab:strata}
+\begin{tabularx}{\linewidth}{@{}lXrl@{}}
+\toprule
+Stratum & Intended content & Target & Prior \\
+\midrule
+\texttt{core\_positive} & Human AD blood protein-biomarker research articles & 150 & C1,2,4,5,6 true \\
+\texttt{unbiased\_ad} & Any open-access AD paper & 75 & -- \\
+\texttt{c1\_review} & Reviews of AD blood biomarkers & 60 & C1 false \\
+\texttt{c1\_editorial\_preprint} & Editorials, comments, preprints & 60 & C1 false \\
+\texttt{c2\_other\_disease} & Blood protein biomarkers, other neurological diseases & 60 & C2 false \\
+\texttt{c3\_small\_study} & Pilot studies and case series & 60 & -- \\
+\texttt{c4\_nucleic\_acid} & miRNA, mRNA, methylation, SNP studies & 60 & C4 false \\
+\texttt{c5\_animal} & Animal-model studies measuring plasma or serum & 60 & C5 false \\
+\texttt{c5\_cell\_culture} & Human-derived cell and iPSC studies & 40 & -- \\
+\texttt{c6\_blood\_pressure} & AD and blood pressure or hypertension & 60 & C6 false \\
+\texttt{c6\_csf\_pet\_only} & CSF or PET studies with no blood in title/abstract & 60 & C6 false \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\notdone{Realized papers per stratum, and how the target total (745) was reduced to
+679 papers (overlap between strata, or papers without BioC full text). Take both from
+the pilot manifest.}
+
+\subsection{Criteria and prompts}
+
+Each paper is judged against six criteria (Appendix~\ref{app:criteria}): \Cn{1} original
+research; \Cn{2} AD as the main focus; \Cn{3} human sample size $n \ge 50$; \Cn{4}
+protein biomarkers; \Cn{5} no animal models; \Cn{6} blood used as an AD biomarker.
+\Cn{3} and \Cn{6} are \emph{conditional}. For these the model may answer
+\texttt{not\_applicable} (no human participants; blood, serum and plasma never
+mentioned), and this answer is kept separate from \texttt{false}. Each criterion is a
+separate call over the whole paper. The paper comes first and the task last, so that
+providers with prompt caching can reuse the paper prefix. The model returns JSON with a
+verdict, a brief reason and 1--3 verbatim quotes, each with its section heading. If the
+answer rests on the absence of something, the evidence list may be empty. \textbf{The
+prompts are frozen for the study}: a changed prompt is a new experiment.
+
+\subsection{Paper rendering and evidence resolution}
+
+BioC passages are parsed with their character offsets. References, author contributions,
+competing-interest and funding sections are dropped, and the paper is rendered with
+``\texttt{\#\# <section>}'' headings. Each returned quote is normalized (whitespace,
+case, typographic quotes and dashes) and searched for in the parsed passages. An
+ellipsis splits a quote into fragments that must appear in order. A found quote records
+its BioC start and end offsets, the section in which it was found, and whether that
+agrees with the cited section. A quote that is not found is kept with
+\texttt{matched=false}.
+
+\subsection{Models and serving}
+
+Table~\ref{tab:models} lists the four models. The two proprietary models are called
+through their providers' batch APIs. The two open-weight models are self-hosted.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Models, serving stacks and sampling settings for resamples.}
+\label{tab:models}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Model & Serving & Sampling for resamples \\
+\midrule
+\texttt{claude-sonnet-5-5} & Anthropic Message Batches, prompt caching & Provider defaults (sampling parameters rejected) \\
+\texttt{gpt-6-luna} & OpenAI Batch API & Temperature 1 (only value accepted) \\
+\texttt{gpt-oss-120b} & vLLM, university GPU cluster & Temperature 1.0 \\
+\texttt{qwen3.8:27b} & Ollama, lab GPU server & Temperature 1.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The original answers for the open models used temperature 0.1. One paper (PMID 40855644)
+is missing for \texttt{gpt-oss-120b} because it exceeded the 65k-token context window
+configured at the time. In total there are $679 \times 6 \times 4 - 6 = 16{,}290$
+original answers. Fewer than about 20 failed to parse or were malformed.
+
+\notdone{Final serving stack for the open-weight resamples. Either keep the original
+stacks (vLLM on the cluster, Ollama on the lab server) for all six samples, or move both
+models to a single pinned OpenRouter host and redo all six samples there. This is a
+decision for the authors. Report the exact quantization and server version.}
+
+\subsection{Resampling protocol}
+\label{sec:resampling}
+
+For self-consistency, each model answers every (paper, criterion) five more times
+($N=5$, the same for all models). With the original answer, this gives six samples per
+(paper, criterion, model), or about 81k additional calls. Each resample pass writes to
+its own storage prefix, and existing results are never modified.
+
+\notdone{Resample passes. Status at the time of writing: none of the
+5~$\times$~4 passes is complete. Report completion per model, failure and parse rates,
+and measured cost per pass (estimated at about \$47 per pass for
+\texttt{claude-sonnet-5-5} at batch rates, from the token usage of the original pass;
+\texttt{gpt-6-luna} not yet priced).}
+
+\subsection{Rules that keep the results valid}
+\label{sec:validity}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{One serving stack per model.} All samples of a model come from the same
+    weights, quantization and server. The same model on a different host counts as a
+    different model.
+  \item \textbf{Pinned routing.} If a router (e.g.\ OpenRouter) is used, the host and
+    quantization are pinned, fallbacks are disabled, and the host is recorded with each
+    result.
+  \item \textbf{Reported sampling settings.} Sampling settings are fixed per model and
+    stored with every result.
+  \item \textbf{Bare model APIs.} No calls go through chat products or coding agents,
+    which add hidden system prompts and tools and hide sampling settings.
+  \item \textbf{Frozen prompts.} Prompts are never changed to make models agree.
+  \item \textbf{Ambiguity is reported separately.} Disagreement that comes from a
+    criterion's wording is reported as a finding about the task.
+  \item \textbf{Consistency is not correctness.} Without expert labels, every measure is
+    called a proxy.
+\end{itemize}
+
+% ===========================================================================
+\section{Measures}
+\label{sec:measures}
+
+Let $a = (v, r, E)$ be one answer for paper $p$, criterion $c$ and model $m$: a verdict
+$v \in \mathcal{V}_c$ (with $\mathcal{V}_c = \{\text{true}, \text{false}\}$, plus
+\texttt{not\_applicable} for \Cn{3} and \Cn{6}), a reason $r$, and evidence $E$, a list
+of quotes. Let $a_0$ be the original answer and $a_1, \dots, a_5$ the resamples.
+
+\subsection{Faithfulness (RQ1)}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Quote match rate}: the fraction of quotes found verbatim (after
+    normalization) in the paper. An unmatched quote is either invented or paraphrased.
+    We also report the share of \emph{answers} with at least one unmatched quote.
+  \item \textbf{Section misattribution}: a matched quote whose cited section differs
+    from the section in which it was found.
+  \item \textbf{Empty evidence}: allowed for absence-based answers. Reported, not
+    penalized.
+  \item \textbf{Reason--verdict contradiction}: keyword rules tuned for precision (an
+    LLM-judge version would need additional budget and is not planned).
+  \item \textbf{Kinds of unmatched quote}: paraphrase of a nearby passage, stitched
+    fragments, or no close passage at all, classified by string similarity to the
+    paper text. \pending{classifier and results}
+\end{itemize}
+
+\subsection{Self-consistency (RQ2)}
+
+\paragraph{Verdict entropy.}
+With $\hat{P}(v)$ the empirical frequency of verdict $v$ among the $n$ parsed samples,
+\begin{equation}
+  H_{\text{verdict}} = -\sum_{v \in \mathcal{V}_c} \hat{P}(v) \log \hat{P}(v)
+  \quad \text{(nats)}.
+\end{equation}
+We also report \emph{original-vs-mode disagreement}, the share of $(p, c, m)$ for which
+$v_0$ differs from the modal verdict of $a_1..a_5$.
+
+\paragraph{Semantic entropy of reasons.}
+Following \citet{farquhar2024semantic}, we cluster the six answers greedily by
+bidirectional entailment, using \texttt{microsoft/deberta-v2-xlarge-mnli}~\cite{he2021deberta}
+as the NLI model. Each answer is rendered as ``Criterion $k$. Answer: $v$. Reason: $r$''.
+Two answers join the same cluster only if they have the same verdict and each entails
+the other. With cluster proportions $\pi_j$, the discrete semantic entropy is
+$H_{\text{sem}} = -\sum_j \pi_j \log \pi_j$. A high $H_{\text{sem}}$ together with a low
+$H_{\text{verdict}}$ identifies answers that reach the same verdict for different
+reasons.
+
+\paragraph{Evidence stability (new).}
+Matched quotes carry source offsets, so the evidence of answer $a_i$ defines a set of
+cited characters $S_i$ (the union of its matched spans). Evidence stability is the mean
+pairwise Jaccard overlap
+\begin{equation}
+  \text{ES} = \binom{n}{2}^{-1} \sum_{i<j} \frac{|S_i \cap S_j|}{|S_i \cup S_j|},
+\end{equation}
+with a more lenient passage-level variant (whether the same BioC passage is cited).
+Unmatched quotes have no span and are counted separately. Answers that are stable in
+verdict but unstable in evidence are of particular interest.
+
+\notdone{Evidence stability: implementation, unit tests, the convention for pairs in
+which both answers have empty evidence, and results.}
+
+\subsection{Cross-model agreement and ambiguity (RQ3)}
+
+We report pairwise agreement, all-four agreement, Cohen's $\kappa$ per pair and Fleiss'
+$\kappa$~\cite{fleiss1971measuring} per criterion, and confusion between verdict values
+(especially \texttt{false} vs \texttt{not\_applicable}). To separate ambiguity from
+unreliability, each disagreement is classified by its evidence. If the models cite the
+same or overlapping spans but read them differently, we treat the disagreement as a sign
+of \emph{task ambiguity}. If they cite different evidence, or their answers scatter
+within a model, we treat it as a sign of \emph{model unreliability}. This uses cited
+spans and keyword rules, with no LLM judge.
+
+\notdone{Formal definition of the ambiguity / unreliability split, including how
+within-model entropy enters it, and validation on hand-checked cases.}
+
+\subsection{Correctness and error detection (RQ4)}
+
+Against expert labels giving the true verdict for each (paper, criterion), we will
+report accuracy per model and criterion, and the AUROC of each signal (unmatched quote,
+section misattribution, $H_{\text{verdict}}$, $H_{\text{sem}}$, ES, disagreement with the
+other models) for detecting wrong answers. We will also report the rate of
+\emph{confident errors}: answers that are wrong although the model is self-consistent
+and agrees with the others.
+
+\notdone{Gold-set design: stratified sample over agreement, entropy, unmatched-quote
+cases, criterion and stratum, plus a uniform random part for unbiased accuracy
+estimates, with inverse-probability weights. Size it for the experts' available time,
+with the resulting confidence-interval widths for accuracy and AUROC. Status of
+existing expert reviews is unknown at the time of writing.}
+
+% ===========================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Faithfulness}
+\label{sec:res-faith}
+
+Table~\ref{tab:quote} gives the verbatim quote match rate per model on the original
+answers. All models quote mostly real text, but the unmatched rate differs by a factor
+of about forty, from 0.1\% for \texttt{claude-sonnet-5-5} to 4.2\% for
+\texttt{gpt-oss-120b}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Share of cited quotes found verbatim in the paper (original answers, all
+criteria). \prelim{Preliminary}: no expert labels; an unmatched quote is invented or
+paraphrased, which this measure does not tell apart.}
+\label{tab:quote}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Model & Quotes matched & Answers with $\ge$1 unmatched quote \\
+\midrule
+\texttt{claude-sonnet-5-5} & \prelim{99.9\%} & \pending{} \\
+\texttt{qwen3.8:27b}       & \prelim{99.4\%} & \pending{} \\
+\texttt{gpt-6-luna}        & \prelim{98.4\%} & \pending{} \\
+\texttt{gpt-oss-120b}      & \prelim{95.8\%} & \pending{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The keyword reason--verdict contradiction rule fires on \prelim{4} answers, all of them
+real contradictions.
+
+\notdone{Faithfulness by criterion; section-misattribution rates; empty-evidence rates;
+the breakdown of unmatched quotes into paraphrase, stitched fragments and invented text;
+relation to paper length, abstract-only full text, truncation and stratum; 20 annotated
+examples.}
+
+\subsection{Self-consistency}
+\label{sec:res-sc}
+
+We measure self-consistency at three levels: the \emph{decision} (verdict), its
+\emph{basis} (the cited evidence) and its \emph{justification} (the reason). Each level
+is computed on the 25 resample papers, with six draws per (paper, criterion, model): the
+original answer and five resamples, 900 items in all. Draws without a valid answer
+(mostly refusals) are dropped. Confidence intervals come from a cluster bootstrap over
+papers (2{,}000 replicates). With 25 papers, per-criterion cells rest on 25 items, so we
+report them only as tendencies. Consistency is not correctness: a model can repeat the
+same wrong verdict six times (Section~\ref{sec:res-error}).
+
+\paragraph{Decision.} Verdicts are highly stable. \prelim{98.0\%} of items
+(95\% CI \prelim{96.1--99.6\%}) receive the same verdict in all draws, and the mean
+verdict entropy is \prelim{0.011} nats. Opus~5.5 and Gemini~4-carbon are unanimous on
+every item. Qwen~3.8~Max is the least stable, at \prelim{94.7\%} unanimous, and is the
+only model whose entropy interval excludes zero. The original answer almost never
+differs from the mode of the five resamples (\prelim{0.8\%} of items). Two of Qwen's
+splits are between \emph{false} and \emph{not applicable} on criterion~3. Treating these
+as one ``not satisfied'' answer makes criterion~3 unanimous for every model. Because
+many cells show no flips at all, their bootstrap intervals collapse to zero. This means
+no instability was observed, not that none is possible.
+
+\subsection{Evidence stability}
+\label{sec:res-es}
+
+Evidence stability asks whether repeated draws cite the same parts of the paper. We
+separate two components. \emph{Citation presence agreement} is the share of draw pairs
+that agree on citing anything at all. \emph{Span overlap} is the mean pairwise Jaccard
+index of the character ranges covered by matched quotes, over draw pairs in which both
+draws cite. We also report the same index at the level of sections, and compare against
+a baseline: the overlap between draws for \emph{different} criteria on the same paper
+and model.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Evidence stability over six draws (25 papers, 900 items). Span and section
+overlap use draw pairs in which both draws cite. The baseline pairs different criteria
+of the same paper and model. \prelim{Preliminary}: no expert labels.}
+\label{tab:es}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Model & Presence & Span (95\% CI) & Section & Baseline & Empty draws \\
+\midrule
+Opus 5.5 & 0.99 & 0.71 (0.69--0.74) & 0.83 & 0.12 & 1.7\% \\
+GPT-6.2-sol & 0.97 & 0.68 (0.63--0.72) & 0.77 & 0.09 & 10.0\% \\
+Gemini 4-carbon & 0.96 & 0.76 (0.72--0.81) & 0.85 & 0.14 & 7.1\% \\
+DeepSeek v4.1 Flash & 0.92 & 0.51 (0.47--0.55) & 0.67 & 0.09 & 13.6\% \\
+Qwen 3.8 Max & 0.97 & 0.60 (0.57--0.64) & 0.75 & 0.11 & 12.2\% \\
+Kimi K3.1 Pro & 0.96 & 0.59 (0.53--0.64) & 0.72 & 0.10 & 14.0\% \\
+\midrule
+All & 0.96 & 0.64 (0.62--0.67) & 0.77 & 0.11 & 9.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Models largely return to the same evidence (Table~\ref{tab:es}). Span overlap is
+\prelim{0.64} overall, about six times the cross-criterion baseline of \prelim{0.11},
+and every model is clearly above its baseline. Gemini~4-carbon and Opus~5.5 are the most
+stable, and DeepSeek~v4.1~Flash the least (\prelim{0.51}). Most variation in presence
+comes from empty evidence: items where some draws cite and others do not agree on
+presence only \prelim{54\%} of the time. This is concentrated on criterion~6, where
+\prelim{36\%} of draws cite nothing (up to \prelim{57\%} for Kimi~K3.1~Pro), mostly on
+\emph{false} verdicts that rest on an absence. Counting a citing-versus-empty pair as
+zero overlap lowers overall span overlap from \prelim{0.64} to \prelim{0.61}, and
+criterion~6 from \prelim{0.70} to \prelim{0.59}. Restricting to pairs with the same
+verdict changes little (\prelim{0.65}), because verdicts rarely change between draws.
+Low overlap does not always mean a different basis, since the same fact can appear in
+the abstract, the methods and the results.
+
+\paragraph{Justification.} The third level asks whether a model's reasons for the same
+verdict are compatible with each other. For each item we score every pair of
+same-verdict reasons in both directions with the NLI model used for semantic entropy
+(DeBERTa-v2-xlarge-MNLI, with the verdict prefixed to each reason), and count a pair as
+contradicting when either direction is labeled \emph{contradiction}.
+
+Before using this measure we tested whether the detector separates real conflicts from
+harmless rewording (Table~\ref{tab:just}). We took 150 real study reasons per edit type
+and changed them in a controlled way. Edits that should contradict changed a number,
+swapped the sample type (blood, plasma or serum for cerebrospinal fluid), swapped human
+participants for mice, or negated a statement. Edits that should not dropped a sentence
+or parenthetical, replaced words with synonyms, or left the text unchanged. The
+detector flagged none of the 450 harmless edits and \prelim{80\%} of the contradicting
+ones (\prelim{87\%} for numbers and negations, \prelim{71--73\%} for sample-type and
+species swaps). Some misses come from weak edits rather than the detector, for example
+an altered peptide name or a sample swap in a reason that already mentions both fluids,
+but others are real, such as removing ``No'' from ``No animal models are used''. The
+measure is therefore conservative: what it flags is credible, and it undercounts real
+conflicts by up to about a fifth. As a reference, reasons from two \emph{different}
+papers with the same model, criterion and verdict are flagged \prelim{36\%} of the time.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Validity test of the contradiction detector on controlled edits of real study
+reasons (150 pairs per row). A pair contradicts when either direction is labeled
+contradiction; mutual entailment requires entailment in both directions.}
+\label{tab:just}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Pair type & Should contradict & Contradiction & Mutual entailment \\
+\midrule
+Number changed & yes & 87\% & 11\% \\
+Negation & yes & 87\% & 13\% \\
+Sample type swapped & yes & 71\% & 8\% \\
+Species swapped & yes & 73\% & 3\% \\
+Detail dropped & no & 0\% & 3\% \\
+Synonyms & no & 0\% & 100\% \\
+Unchanged & no & 0\% & 100\% \\
+\midrule
+Same item, two draws (real) & -- & 1.3\% & 21\% \\
+Different papers (real) & -- & 36\% & 1.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the 900 items, models almost never contradict their own reasons. Only
+\prelim{60} of about \prelim{13{,}300} same-verdict pairs are flagged
+(\prelim{0.44\%}), and most items have none. Clustering reasons that share a verdict
+and do not contradict gives a mean of \prelim{1.03} clusters per item, so nearly every
+item's six reasons are mutually compatible. Allowing for the detector's sensitivity,
+the true rate remains well under one percent. \pending{Hand reading of the 60 flagged
+pairs and per-model rates with confidence intervals.}
+
+The reasons are compatible but not interchangeable. Under the strict test of
+\citet{farquhar2024semantic}, which requires each reason to entail the other, the same
+items split into a mean of \prelim{3.94} clusters of six, with a semantic entropy of
+\prelim{1.21} nats. The validity test explains the gap: synonym edits are mutual
+entailments in every case, but dropping one sentence of detail is in only \prelim{3\%},
+and two real draws of the same item in only \prelim{21\%}. Strict entailment therefore
+separates reasons that state the same decision with different detail. We report it as
+\emph{reason variability}: models give stable decisions on largely stable evidence, but
+phrase and detail their justifications differently each time. This variability does not
+indicate uncertainty about the answer.
+
+\subsection{Cross-model agreement and task ambiguity}
+\label{sec:res-agree}
+
+Pairwise verdict agreement between models is \prelim{92--95\%}. All four models agree
+on \prelim{98\%} of papers for \Cn{1}, \prelim{92\%} for \Cn{2}, \prelim{90\%} for
+\Cn{3}, \prelim{89\%} for \Cn{4}, \prelim{91\%} for \Cn{5}, and only \prelim{65\%} for
+\Cn{6}. Most \Cn{6} disagreement (\prelim{122 cases}) is between \texttt{false} and
+\texttt{not\_applicable}, on papers that mention blood only in another sense
+(blood--brain barrier, fetal bovine serum). The criterion does not specify the answer
+for this case, so this disagreement is largely task ambiguity, not model error.
+
+\notdone{Fleiss' $\kappa$ per criterion and Cohen's $\kappa$ per model pair; verdict
+confusion matrices; agreement by stratum; the share of disagreements classified as
+ambiguity vs unreliability; \Cn{6} case study with the decision question for the experts
+and 10 example papers.}
+
+\subsection{Does uncertainty predict error?}
+\label{sec:res-error}
+
+\notdone{Requires the expert-labeled set. Planned: accuracy per model and criterion
+(table); AUROC of each uncertainty and faithfulness signal for detecting errors (table
+with confidence intervals); rate of confident, consistent errors; risk--coverage curves
+for abstaining on high-uncertainty answers (figure).}
+
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the pivot changes in interpretation.}
+A label model reports how much its labeling functions agree with each other, and this
+study is designed around that limitation. Some of the questions it can answer need no
+ground truth and are answered mechanically: whether a quote exists, and whether a model
+repeats itself. The question that does need ground truth, whether an answer is right, is
+asked directly against experts. It is not inferred from agreement.
+
+\paragraph{Ambiguity as a finding.}
+The \Cn{6} result already shows that the specification is part of what is measured. If
+four strong models split on a third of papers in a way that follows the criterion's
+wording, the wording should be revised. This is not a reason to drop the models.
+
+\notdone{Discussion of self-consistency and error-detection results; practical
+recommendations for using LLMs in literature screening (which signal to use for
+triage, at what cost); comparison of proprietary and open-weight models.}
+
+% ===========================================================================
+\section{Threats to Validity}
+\label{sec:threats}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{No expert labels yet.} Every current number is descriptive. Consistency
+    and agreement are proxies for correctness.
+  \item \textbf{Noisy strata.} Stratum priors come from PubMed queries and are often
+    wrong (e.g.\ ``blood'' in ``blood--brain barrier''). Stratified sampling also makes
+    the corpus distribution differ from the natural distribution of AD literature.
+  \item \textbf{Pilot scale.} 679 open-access papers in one disease area, 2012--2025.
+  \item \textbf{Serving-stack differences.} Open-weight models ran at a low temperature
+    for the original answer and at 1.0 for the resamples. Proprietary models could not
+    be set to the same sampling settings. Entropy is therefore compared within a model,
+    and only cautiously across models.
+  \item \textbf{Conditional criteria.} \texttt{not\_applicable} adds a third outcome to
+    \Cn{3} and \Cn{6}, so entropy and agreement on those criteria are not directly
+    comparable with the binary criteria.
+  \item \textbf{Single prompt wording.} Prompts are frozen. Robustness to rewording,
+    section reordering and truncation is untested. \pending{optional perturbation study, budget-dependent}
+  \item \textbf{Quote matching is conservative.} Normalization may miss some legitimate
+    quotes (e.g.\ around special characters or table text), which would inflate the
+    unmatched rate. A matched quote may still fail to support the verdict.
+  \item \textbf{Proprietary model drift.} Hosted models may change behind a fixed name
+    over the collection period. \pending{record and report collection dates per pass}
+\end{itemize}
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We began by trying to filter LLM-generated labels for biomedical papers and ended up
+measuring the properties that make filtering hard: invented evidence, instability, and
+disagreement that is partly the task's fault. Preliminary results show that faithfulness
+varies substantially across models even when every model quotes mostly real text, and
+that the most contested criterion is contested mainly because of its wording.
+
+\notdone{Final conclusions on self-consistency, evidence stability, and whether any
+uncertainty signal reliably predicts expert-judged errors.}
+
+\paragraph{Data and code availability.}
+\pending{release plan for code, model answers and expert labels; licensing of PMC Open Access text}
+
+\paragraph{Acknowledgments.}
+\pending{acknowledgments and funding}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% ===========================================================================
+\appendix
+
+\section{Criterion Instructions}
+\label{app:criteria}
+
+The instructions given to the models are reproduced verbatim. A shared output-format
+block is appended to each, requiring verbatim quotes and JSON output.
+
+\begin{description}[leftmargin=1em,style=nextline]
+  \item[C1 Original research] Decide if the paper is an original research article (not
+    a review, perspective, poster, or preprint). Positive signals: data collection +
+    statistical analysis (often in Methods). Negative signals: clear mentions of review,
+    perspective, poster, preprint.
+  \item[C2 AD focus] Decide if Alzheimer's Disease (AD) is the main focus (diagnosis,
+    treatment, biomarkers, pathology; AD patients incl.\ MCI/at risk). Include AD
+    biomarkers: amyloid-beta, tau. Exclude if focus is general neurodegeneration markers
+    without AD specificity.
+  \item[C3 Sample size (conditional)] If human study: determine if sample size
+    $n \ge 50$. If stated $n \ge 50$: true. If $< 50$: false. If the paper reports no
+    human participants: \texttt{not\_applicable}.
+  \item[C4 Protein biomarkers] Decide if the study's biomarker focus is on proteins
+    (e.g., protein, amyloid, tau; beta-amyloid). Satisfied if protein focus is central
+    and recurrent. Not satisfied if focus is genes/RNA/transcripts/fragments.
+  \item[C5 Animal models exclusion] If animal models are used: false. If human data
+    only: true. If using patient-derived cell cultures (not animals), note that
+    explicitly.
+  \item[C6 Blood as AD biomarker (conditional)] If ``blood'' appears, decide if it is
+    used as an AD biomarker (e.g., serum/plasma for amyloid/tau). Exclude circulatory
+    measures (e.g., blood pressure, hypertension, vascular health): false. If blood,
+    serum and plasma are never mentioned: \texttt{not\_applicable}.
+\end{description}
+
+\section{Weak-Supervision Reference Results}
+\label{app:ws}
+
+For reference, the labeling functions of the original pipeline are listed in
+Table~\ref{tab:lfs}. The two-facet label model flagged \prelim{1,326 of 16,290} answers
+(8.1\%) INVALID. By model: \texttt{claude-sonnet-5-5} 4.4\%, \texttt{gpt-6-luna} 6.7\%,
+\texttt{gpt-oss-120b} 13.5\% (mostly from unmatched quotes), \texttt{qwen3.8:27b} 8.0\%.
+By criterion: \Cn{1} 3.6\%, \Cn{2} 6.1\%, \Cn{3} 6.2\%, \Cn{4} 8.8\%, \Cn{5} 3.7\%,
+\Cn{6} 20.4\%. These numbers are proxies with no ground truth. The gold set will show
+whether they track real errors.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Labeling functions of the original weak-supervision pipeline and their role
+after the pivot.}
+\label{tab:lfs}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+LF & Signal & Role after the pivot \\
+\midrule
+\texttt{parse\_error} & No parsable answer & Reported as failure rate \\
+\texttt{quote\_match} & Quotes found / not found verbatim & Faithfulness (RQ1) \\
+\texttt{section\_mismatch} & Real quote, wrong section & Faithfulness (RQ1) \\
+\texttt{agrees\_with\_majority} & Verdict vs majority of other models & Agreement (RQ3) \\
+\texttt{stratum\_prior} & Verdict vs stratum prior (C2, C4, C6) & Corpus description only \\
+\texttt{pubmed\_pubtype} & C1 vs PubMed publication type & Candidate error signal (RQ4) \\
+\texttt{pubmed\_mesh\_animals} & C5 vs MeSH Animals/Humans & Candidate error signal (RQ4) \\
+\texttt{na\_consistency} & C6 \texttt{not\_applicable} vs blood mentions & Ambiguity analysis (RQ3) \\
+\texttt{reason\_verdict\_mismatch} & Keyword contradiction & Faithfulness (RQ1) \\
+\texttt{semantic\_entropy} & Within-model resample consistency & Self-consistency (RQ2) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cost}
+\label{app:cost}
+
+One pass of \texttt{claude-sonnet-5-5} over the pilot (679 papers $\times$ 6 criteria)
+used 1.44M uncached input, 26.5M cache-write, 39.5M cache-read and 1.61M output tokens,
+about \$47 at batch rates. One pass of \texttt{gpt-6-luna} used 42.7M prompt tokens (no
+cache hits) and 1.37M completion tokens. The open-weight models used GPU time, not
+API spend.
+
+\notdone{Actual spend for all resample passes, and the price of the
+\texttt{gpt-6-luna} passes at the batch rates in effect.}
+
+\end{document}
