@@ -1,0 +1,121 @@
+model_a,model_b,scope,n_items,pct_agree,cohen_kappa
+Opus 5.5,GPT-6.2-sol,criterion_1,98,0.9898,0.9652
+Opus 5.5,GPT-6.2-sol,criterion_2,98,0.9694,0.9041
+Opus 5.5,GPT-6.2-sol,criterion_3,99,0.9899,0.9844
+Opus 5.5,GPT-6.2-sol,criterion_4,96,0.9792,0.9473
+Opus 5.5,GPT-6.2-sol,criterion_5,97,0.9794,0.9371
+Opus 5.5,GPT-6.2-sol,criterion_6,98,0.9796,0.957
+Opus 5.5,GPT-6.2-sol,pooled,586,0.9812,0.961
+Opus 5.5,GPT-6.2-sol,criterion_3_merged,99,0.9899,0.9794
+Opus 5.5,Gemini 4-carbon,criterion_1,98,0.9694,0.9001
+Opus 5.5,Gemini 4-carbon,criterion_2,98,0.9694,0.9041
+Opus 5.5,Gemini 4-carbon,criterion_3,99,0.9798,0.9686
+Opus 5.5,Gemini 4-carbon,criterion_4,96,0.9896,0.9733
+Opus 5.5,Gemini 4-carbon,criterion_5,97,0.9897,0.9666
+Opus 5.5,Gemini 4-carbon,criterion_6,97,0.9794,0.9563
+Opus 5.5,Gemini 4-carbon,pooled,585,0.9795,0.9573
+Opus 5.5,Gemini 4-carbon,criterion_3_merged,99,0.9798,0.9589
+Opus 5.5,DeepSeek v4.1 Flash,criterion_1,98,0.9796,0.9319
+Opus 5.5,DeepSeek v4.1 Flash,criterion_2,98,0.9694,0.9001
+Opus 5.5,DeepSeek v4.1 Flash,criterion_3,99,1.0,1.0
+Opus 5.5,DeepSeek v4.1 Flash,criterion_4,96,0.9688,0.9179
+Opus 5.5,DeepSeek v4.1 Flash,criterion_5,97,1.0,1.0
+Opus 5.5,DeepSeek v4.1 Flash,criterion_6,98,0.9796,0.957
+Opus 5.5,DeepSeek v4.1 Flash,pooled,586,0.9829,0.9643
+Opus 5.5,DeepSeek v4.1 Flash,criterion_3_merged,99,1.0,1.0
+Opus 5.5,Qwen 3.8 Max,criterion_1,98,0.9796,0.9319
+Opus 5.5,Qwen 3.8 Max,criterion_2,98,0.9694,0.9041
+Opus 5.5,Qwen 3.8 Max,criterion_3,99,0.9697,0.9531
+Opus 5.5,Qwen 3.8 Max,criterion_4,96,0.9896,0.9733
+Opus 5.5,Qwen 3.8 Max,criterion_5,97,0.9485,0.8512
+Opus 5.5,Qwen 3.8 Max,criterion_6,98,0.9796,0.957
+Opus 5.5,Qwen 3.8 Max,pooled,586,0.9727,0.9434
+Opus 5.5,Qwen 3.8 Max,criterion_3_merged,99,0.9798,0.9589
+Opus 5.5,Kimi K3.1 Pro,criterion_1,98,0.9796,0.9319
+Opus 5.5,Kimi K3.1 Pro,criterion_2,98,0.9592,0.8747
+Opus 5.5,Kimi K3.1 Pro,criterion_3,99,0.9798,0.9687
+Opus 5.5,Kimi K3.1 Pro,criterion_4,96,0.9688,0.9179
+Opus 5.5,Kimi K3.1 Pro,criterion_5,97,0.9794,0.9371
+Opus 5.5,Kimi K3.1 Pro,criterion_6,98,0.9796,0.9574
+Opus 5.5,Kimi K3.1 Pro,pooled,586,0.9744,0.9465
+Opus 5.5,Kimi K3.1 Pro,criterion_3_merged,99,0.9798,0.9589
+GPT-6.2-sol,Gemini 4-carbon,criterion_1,100,0.98,0.9323
+GPT-6.2-sol,Gemini 4-carbon,criterion_2,100,0.98,0.9397
+GPT-6.2-sol,Gemini 4-carbon,criterion_3,100,0.99,0.9844
+GPT-6.2-sol,Gemini 4-carbon,criterion_4,100,0.99,0.9737
+GPT-6.2-sol,Gemini 4-carbon,criterion_5,100,0.96,0.8837
+GPT-6.2-sol,Gemini 4-carbon,criterion_6,99,0.9899,0.9783
+GPT-6.2-sol,Gemini 4-carbon,pooled,599,0.9816,0.9621
+GPT-6.2-sol,Gemini 4-carbon,criterion_3_merged,100,0.99,0.9797
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_1,100,0.99,0.9654
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_2,100,0.98,0.9375
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_3,100,0.99,0.9845
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_4,100,0.97,0.919
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_5,100,0.97,0.9141
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_6,100,1.0,1.0
+GPT-6.2-sol,DeepSeek v4.1 Flash,pooled,600,0.9833,0.9655
+GPT-6.2-sol,DeepSeek v4.1 Flash,criterion_3_merged,100,0.99,0.9795
+GPT-6.2-sol,Qwen 3.8 Max,criterion_1,100,0.99,0.9654
+GPT-6.2-sol,Qwen 3.8 Max,criterion_2,100,0.95,0.8519
+GPT-6.2-sol,Qwen 3.8 Max,criterion_3,100,0.98,0.969
+GPT-6.2-sol,Qwen 3.8 Max,criterion_4,100,0.99,0.9737
+GPT-6.2-sol,Qwen 3.8 Max,criterion_5,100,0.96,0.8934
+GPT-6.2-sol,Qwen 3.8 Max,criterion_6,100,1.0,1.0
+GPT-6.2-sol,Qwen 3.8 Max,pooled,600,0.9783,0.9555
+GPT-6.2-sol,Qwen 3.8 Max,criterion_3_merged,100,0.99,0.9797
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_1,100,0.99,0.9654
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_2,100,0.97,0.9111
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_3,100,0.99,0.9845
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_4,100,0.97,0.919
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_5,100,0.97,0.9166
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_6,100,0.98,0.9576
+GPT-6.2-sol,Kimi K3.1 Pro,pooled,600,0.9783,0.9552
+GPT-6.2-sol,Kimi K3.1 Pro,criterion_3_merged,100,0.99,0.9797
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_1,100,0.99,0.9668
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_2,100,0.98,0.9375
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_3,100,0.98,0.969
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_4,100,0.98,0.9452
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_5,100,0.99,0.9693
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_6,99,0.9899,0.9783
+Gemini 4-carbon,DeepSeek v4.1 Flash,pooled,599,0.985,0.9687
+Gemini 4-carbon,DeepSeek v4.1 Flash,criterion_3_merged,100,0.98,0.9592
+Gemini 4-carbon,Qwen 3.8 Max,criterion_1,100,0.99,0.9668
+Gemini 4-carbon,Qwen 3.8 Max,criterion_2,100,0.95,0.8519
+Gemini 4-carbon,Qwen 3.8 Max,criterion_3,100,0.97,0.9533
+Gemini 4-carbon,Qwen 3.8 Max,criterion_4,100,1.0,1.0
+Gemini 4-carbon,Qwen 3.8 Max,criterion_5,100,0.94,0.8315
+Gemini 4-carbon,Qwen 3.8 Max,criterion_6,99,0.9899,0.9783
+Gemini 4-carbon,Qwen 3.8 Max,pooled,599,0.9733,0.9449
+Gemini 4-carbon,Qwen 3.8 Max,criterion_3_merged,100,0.98,0.9594
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_1,100,0.99,0.9668
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_2,100,0.97,0.9111
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_3,100,0.98,0.9688
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_4,100,0.98,0.9452
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_5,100,0.97,0.9112
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_6,99,0.9798,0.9569
+Gemini 4-carbon,Kimi K3.1 Pro,pooled,599,0.9783,0.9549
+Gemini 4-carbon,Kimi K3.1 Pro,criterion_3_merged,100,0.98,0.9594
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_1,100,1.0,1.0
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_2,100,0.95,0.8468
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_3,100,0.97,0.9536
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_4,100,0.98,0.9452
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_5,100,0.95,0.8614
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_6,100,1.0,1.0
+DeepSeek v4.1 Flash,Qwen 3.8 Max,pooled,600,0.975,0.9483
+DeepSeek v4.1 Flash,Qwen 3.8 Max,criterion_3_merged,100,0.98,0.9592
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_1,100,1.0,1.0
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_2,100,0.97,0.9081
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_3,100,0.98,0.969
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_4,100,0.96,0.8871
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_5,100,0.98,0.9418
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_6,100,0.98,0.9576
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,pooled,600,0.9783,0.9548
+DeepSeek v4.1 Flash,Kimi K3.1 Pro,criterion_3_merged,100,0.98,0.9592
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_1,100,1.0,1.0
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_2,100,0.98,0.9417
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_3,100,0.99,0.9845
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_4,100,0.98,0.9452
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_5,100,0.97,0.919
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_6,100,0.98,0.9576
+Qwen 3.8 Max,Kimi K3.1 Pro,pooled,600,0.9833,0.9655
+Qwen 3.8 Max,Kimi K3.1 Pro,criterion_3_merged,100,1.0,1.0

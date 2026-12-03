@@ -1,0 +1,37 @@
+criterion,model,true,false,not_applicable,n_valid,share_true,share_false,share_not_applicable
+criterion_1,DeepSeek v4.1 Flash,82,18,0,100,0.82,0.18,0.0
+criterion_1,GPT-6.2-sol,83,17,0,100,0.83,0.17,0.0
+criterion_1,Gemini 4-carbon,81,19,0,100,0.81,0.19,0.0
+criterion_1,Kimi K3.1 Pro,82,18,0,100,0.82,0.18,0.0
+criterion_1,Opus 5.5,80,18,0,98,0.8163,0.1837,0.0
+criterion_1,Qwen 3.8 Max,82,18,0,100,0.82,0.18,0.0
+criterion_2,DeepSeek v4.1 Flash,81,19,0,100,0.81,0.19,0.0
+criterion_2,GPT-6.2-sol,79,21,0,100,0.79,0.21,0.0
+criterion_2,Gemini 4-carbon,79,21,0,100,0.79,0.21,0.0
+criterion_2,Kimi K3.1 Pro,78,22,0,100,0.78,0.22,0.0
+criterion_2,Opus 5.5,80,18,0,98,0.8163,0.1837,0.0
+criterion_2,Qwen 3.8 Max,78,22,0,100,0.78,0.22,0.0
+criterion_3,DeepSeek v4.1 Flash,42,23,35,100,0.42,0.23,0.35
+criterion_3,GPT-6.2-sol,43,22,35,100,0.43,0.22,0.35
+criterion_3,Gemini 4-carbon,44,21,35,100,0.44,0.21,0.35
+criterion_3,Kimi K3.1 Pro,44,22,34,100,0.44,0.22,0.34
+criterion_3,Opus 5.5,42,23,34,99,0.4242,0.2323,0.3434
+criterion_3,Qwen 3.8 Max,44,23,33,100,0.44,0.23,0.33
+criterion_4,DeepSeek v4.1 Flash,77,23,0,100,0.77,0.23,0.0
+criterion_4,GPT-6.2-sol,74,26,0,100,0.74,0.26,0.0
+criterion_4,Gemini 4-carbon,75,25,0,100,0.75,0.25,0.0
+criterion_4,Kimi K3.1 Pro,77,23,0,100,0.77,0.23,0.0
+criterion_4,Opus 5.5,70,26,0,96,0.7292,0.2708,0.0
+criterion_4,Qwen 3.8 Max,75,25,0,100,0.75,0.25,0.0
+criterion_5,DeepSeek v4.1 Flash,79,21,0,100,0.79,0.21,0.0
+criterion_5,GPT-6.2-sol,76,24,0,100,0.76,0.24,0.0
+criterion_5,Gemini 4-carbon,80,20,0,100,0.8,0.2,0.0
+criterion_5,Kimi K3.1 Pro,77,23,0,100,0.77,0.23,0.0
+criterion_5,Opus 5.5,78,19,0,97,0.8041,0.1959,0.0
+criterion_5,Qwen 3.8 Max,74,26,0,100,0.74,0.26,0.0
+criterion_6,DeepSeek v4.1 Flash,37,63,0,100,0.37,0.63,0.0
+criterion_6,GPT-6.2-sol,37,63,0,100,0.37,0.63,0.0
+criterion_6,Gemini 4-carbon,36,63,0,99,0.3636,0.6364,0.0
+criterion_6,Kimi K3.1 Pro,39,61,0,100,0.39,0.61,0.0
+criterion_6,Opus 5.5,39,59,0,98,0.398,0.602,0.0
+criterion_6,Qwen 3.8 Max,37,63,0,100,0.37,0.63,0.0

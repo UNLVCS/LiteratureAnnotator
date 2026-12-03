@@ -1,0 +1,7 @@
+level,cls,share,lo,hi
+dissent,ambiguity,0.15,0.0238,0.303
+dissent,unreliability,0.8,0.6363,0.94
+dissent,indeterminate,0.05,0.0,0.1351
+item,ambiguity,0.125,0.027,0.2581
+item,unreliability,0.8125,0.6667,0.9412
+item,indeterminate,0.0625,0.0,0.16

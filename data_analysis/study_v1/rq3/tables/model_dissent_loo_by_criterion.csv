@@ -1,0 +1,37 @@
+criterion,model,n,n_with_clear_majority,dissent_rate,lone_dissent_n,lone_dissent_rate
+criterion_1,DeepSeek v4.1 Flash,100.0,100.0,0.0,0.0,0.0
+criterion_1,GPT-6.2-sol,100.0,100.0,0.01,0.0,0.0
+criterion_1,Gemini 4-carbon,100.0,100.0,0.01,1.0,0.01
+criterion_1,Kimi K3.1 Pro,100.0,100.0,0.0,0.0,0.0
+criterion_1,Opus 5.5,98.0,98.0,0.0204,1.0,0.0102
+criterion_1,Qwen 3.8 Max,100.0,100.0,0.0,0.0,0.0
+criterion_2,DeepSeek v4.1 Flash,100.0,100.0,0.01,1.0,0.01
+criterion_2,GPT-6.2-sol,100.0,100.0,0.01,1.0,0.01
+criterion_2,Gemini 4-carbon,100.0,100.0,0.01,1.0,0.01
+criterion_2,Kimi K3.1 Pro,100.0,100.0,0.02,0.0,0.0
+criterion_2,Opus 5.5,98.0,98.0,0.0204,1.0,0.0102
+criterion_2,Qwen 3.8 Max,100.0,100.0,0.04,1.0,0.01
+criterion_3,DeepSeek v4.1 Flash,100.0,100.0,0.01,0.0,0.0
+criterion_3,GPT-6.2-sol,100.0,100.0,0.0,0.0,0.0
+criterion_3,Gemini 4-carbon,100.0,100.0,0.01,1.0,0.01
+criterion_3,Kimi K3.1 Pro,100.0,100.0,0.01,0.0,0.0
+criterion_3,Opus 5.5,99.0,99.0,0.0101,0.0,0.0
+criterion_3,Qwen 3.8 Max,100.0,100.0,0.02,1.0,0.01
+criterion_4,DeepSeek v4.1 Flash,100.0,100.0,0.02,2.0,0.02
+criterion_4,GPT-6.2-sol,100.0,100.0,0.01,1.0,0.01
+criterion_4,Gemini 4-carbon,100.0,100.0,0.0,0.0,0.0
+criterion_4,Kimi K3.1 Pro,100.0,100.0,0.02,2.0,0.02
+criterion_4,Opus 5.5,96.0,96.0,0.0104,1.0,0.0104
+criterion_4,Qwen 3.8 Max,100.0,100.0,0.0,0.0,0.0
+criterion_5,DeepSeek v4.1 Flash,100.0,100.0,0.01,0.0,0.0
+criterion_5,GPT-6.2-sol,100.0,100.0,0.03,1.0,0.01
+criterion_5,Gemini 4-carbon,100.0,100.0,0.02,1.0,0.01
+criterion_5,Kimi K3.1 Pro,100.0,100.0,0.02,0.0,0.0
+criterion_5,Opus 5.5,97.0,97.0,0.0103,0.0,0.0
+criterion_5,Qwen 3.8 Max,100.0,100.0,0.05,2.0,0.02
+criterion_6,DeepSeek v4.1 Flash,100.0,99.0,0.0,0.0,0.0
+criterion_6,GPT-6.2-sol,100.0,99.0,0.0,0.0,0.0
+criterion_6,Gemini 4-carbon,99.0,99.0,0.0101,1.0,0.0101
+criterion_6,Kimi K3.1 Pro,100.0,100.0,0.02,1.0,0.01
+criterion_6,Opus 5.5,98.0,98.0,0.0204,1.0,0.0102
+criterion_6,Qwen 3.8 Max,100.0,99.0,0.0,0.0,0.0

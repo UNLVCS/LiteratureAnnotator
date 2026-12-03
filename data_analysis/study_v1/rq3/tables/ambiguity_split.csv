@@ -1,0 +1,21 @@
+level,by,key,n,ambiguity,unreliability,indeterminate,ambiguity_share,unreliability_share,indeterminate_share,tau
+dissent,all,all,40,6,32,2,0.15,0.8,0.05,0.5
+dissent,criterion,criterion_1,4,0,4,0,0.0,1.0,0.0,0.5
+dissent,criterion,criterion_2,11,3,7,1,0.273,0.636,0.091,0.5
+dissent,criterion,criterion_3,6,2,3,1,0.333,0.5,0.167,0.5
+dissent,criterion,criterion_4,6,0,6,0,0.0,1.0,0.0,0.5
+dissent,criterion,criterion_5,8,0,8,0,0.0,1.0,0.0,0.5
+dissent,criterion,criterion_6,5,1,4,0,0.2,0.8,0.0,0.5
+dissent,model,DeepSeek v4.1 Flash,4,1,3,0,0.25,0.75,0.0,0.5
+dissent,model,GPT-6.2-sol,5,0,5,0,0.0,1.0,0.0,0.5
+dissent,model,Gemini 4-carbon,5,0,5,0,0.0,1.0,0.0,0.5
+dissent,model,Kimi K3.1 Pro,8,1,7,0,0.125,0.875,0.0,0.5
+dissent,model,Opus 5.5,8,3,5,0,0.375,0.625,0.0,0.5
+dissent,model,Qwen 3.8 Max,10,1,7,2,0.1,0.7,0.2,0.5
+item,all,all,32,4,26,2,0.125,0.812,0.062,0.5
+item,criterion,criterion_1,3,0,3,0,0.0,1.0,0.0,0.5
+item,criterion,criterion_2,8,2,5,1,0.25,0.625,0.125,0.5
+item,criterion,criterion_3,4,1,2,1,0.25,0.5,0.25,0.5
+item,criterion,criterion_4,6,0,6,0,0.0,1.0,0.0,0.5
+item,criterion,criterion_5,7,0,7,0,0.0,1.0,0.0,0.5
+item,criterion,criterion_6,4,1,3,0,0.25,0.75,0.0,0.5
