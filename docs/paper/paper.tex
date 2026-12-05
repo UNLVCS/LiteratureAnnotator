@@ -540,8 +540,15 @@ of \emph{task ambiguity}. If they cite different evidence, or their answers scat
 within a model, we treat it as a sign of \emph{model unreliability}. This uses cited
 spans and keyword rules, with no LLM judge.
 
-\notdone{Formal definition of the ambiguity / unreliability split, including how
-within-model entropy enters it, and validation on hand-checked cases.}
+Formally, a \emph{dissent} is an answer whose verdict differs from the unique plurality
+verdict of the item. We compare the dissenter's cited character spans with the union of
+the plurality models' spans by Jaccard index $J$. The dissent indicates ambiguity if
+$J\ge\tau$, unreliability if both sides cite but $J<\tau$, and is indeterminate if either
+side cites nothing. We set $\tau=0.5$, the 95th percentile of the overlap between answers
+to \emph{different} criteria on the same paper, and report the split for other values of
+$\tau$. Where a model's own resamples exist (Section~\ref{sec:res-sc}), an unstable
+verdict is further evidence of unreliability. \pending{Validation on hand-checked
+cases.}
 
 \subsection{Correctness and error detection (RQ4)}
 
@@ -736,18 +743,51 @@ indicate uncertainty about the answer.
 \subsection{Cross-model agreement and task ambiguity}
 \label{sec:res-agree}
 
-Pairwise verdict agreement between models is \prelim{92--95\%}. All four models agree
-on \prelim{98\%} of papers for \Cn{1}, \prelim{92\%} for \Cn{2}, \prelim{90\%} for
-\Cn{3}, \prelim{89\%} for \Cn{4}, \prelim{91\%} for \Cn{5}, and only \prelim{65\%} for
-\Cn{6}. Most \Cn{6} disagreement (\prelim{122 cases}) is between \texttt{false} and
-\texttt{not\_applicable}, on papers that mention blood only in another sense
-(blood--brain barrier, fetal bovine serum). The criterion does not specify the answer
-for this case, so this disagreement is largely task ambiguity, not model error.
+Across the 100 papers of sample s00 and the six models, the models agreed almost
+completely: Fleiss' $\kappa$ was \prelim{0.955} (95\% CI \prelim{0.941--0.970}) over the
+600 (paper, criterion) items, and all valid answers matched on \prelim{94.7\%} of items
+(\prelim{92.8--96.3\%}); mean pairwise agreement was \prelim{97.8\%}. Agreement varied
+little by criterion, from $\kappa=$ \prelim{0.898} (criterion 2, AD focus) to \prelim{0.973}
+(criterion 3, human sample size; Table~\ref{tab:agree}). Pairwise Cohen's $\kappa$ ranged only
+from \prelim{0.943} to \prelim{0.969}, and no model was a clear outlier: each differed from
+the plurality of the other five on \prelim{0.8--1.8\%} of its answers. Confusion between
+\texttt{false} and \texttt{not\_applicable} on criterion 3 was rare (\prelim{5} of
+\prelim{1,495} model pairs), and merging the two classes left $\kappa$ unchanged
+(\prelim{0.971} vs \prelim{0.973}). Fifteen answers (14 refusals, 1 length failure) had no
+verdict and were treated as missing.
 
-\notdone{Fleiss' $\kappa$ per criterion and Cohen's $\kappa$ per model pair; verdict
-confusion matrices; agreement by stratum; the share of disagreements classified as
-ambiguity vs unreliability; \Cn{6} case study with the decision question for the experts
-and 10 example papers.}
+Only \prelim{32} items had any disagreement. For each dissenting answer we compared its cited
+spans with those of the majority (character Jaccard $J$; threshold $0.5$, the 95th percentile
+of the overlap between different criteria on the same paper). \prelim{15\%} of the
+\prelim{40} dissents cite largely the same text as the majority (ambiguity), \prelim{80\%}
+cite different evidence (unreliability), and \prelim{5\%} rest on empty evidence. The ambiguity
+share is sensitive to the threshold: it is \prelim{15\%} at $J\ge0.5$, \prelim{30\%} at
+$J\ge0.3$, \prelim{42\%} at $J\ge0.2$ and \prelim{60\%} at $J\ge0.1$, and character Jaccard
+penalizes quotes of different length. Unreliability stays the larger class for any $J\ge0.2$. Ambiguous cases concentrate in criteria 2 and 3. These
+shares describe why models differ, not which is correct. \pending{Hand check of the
+ambiguity rule on 20 examples (\texttt{data\_analysis/study\_v1/rq3/ambiguity\_examples.md});
+report the split only if the rule holds up.}
+
+\begin{table}[t]
+\centering\small
+\caption{Cross-model agreement, sample s00 (6 models, 100 papers). \prelim{Preliminary}: no
+expert labels. 95\% CIs by cluster bootstrap over papers.}
+\label{tab:agree}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Criterion & Fleiss $\kappa$ [95\% CI] & All-valid agreement & Dissents amb./unrel./indet. \\
+\midrule
+1 Original research & \prelim{0.959} [0.902, 1.000] & \prelim{97.0\%} & \prelim{0/4/0} \\
+2 AD focus          & \prelim{0.898} [0.818, 0.962] & \prelim{92.0\%} & \prelim{3/7/1} \\
+3 Human $n\ge50$    & \prelim{0.973} [0.943, 0.995] & \prelim{96.0\%} & \prelim{2/3/1} \\
+4 Protein biomarker & \prelim{0.946} [0.900, 0.982] & \prelim{94.0\%} & \prelim{0/6/0} \\
+5 Animal / cell     & \prelim{0.911} [0.834, 0.970] & \prelim{93.0\%} & \prelim{0/8/0} \\
+6 Blood biomarker   & \prelim{0.966} [0.928, 0.993] & \prelim{96.0\%} & \prelim{1/4/0} \\
+\midrule
+Overall             & \prelim{0.955} [0.941, 0.970] & \prelim{94.7\%} & \prelim{6/32/2} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Does uncertainty predict error?}
 \label{sec:res-error}
